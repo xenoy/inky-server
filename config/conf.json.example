@@ -1,0 +1,11 @@
+{
+    "calendar": {
+        "entries": [
+            {
+                "key": "my-calendar",
+                "url": "my google url",
+                "color": "#df8e1d"
+            },
+        ]
+    }
+}

@@ -56,7 +56,7 @@ class Renderer:
             self.resolution[1] + self.treshold
         ]
         subprocess.run([
-            "/snap/bin/chromium",
+            "/usr/bin/chromium",
             "--headless",
             "--disable-gpu",
             "--no-sandbox",

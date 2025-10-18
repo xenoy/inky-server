@@ -21,7 +21,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Port für Flask (falls du 6669 nutzt)
-EXPOSE 6669
+EXPOSE 5000
 
 # Startbefehl
 CMD ["python", "app.py"]
