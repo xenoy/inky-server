@@ -6,12 +6,17 @@ import recurring_ical_events
 from datetime import datetime, timedelta
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 import os
+import re
 import json
 
 from config import config
 
 calendars = config.get("calendar", {}).get("entries", [])
 print(calendars)
+
+# Matches "Name Geburtstag" and "Vorname Name hat Geburtstag"
+BIRTHDAY_PATTERN = re.compile(r"^(.+?)\s+(?:hat\s+)?Geburtstag$", re.IGNORECASE)
+
 class Calendar(Renderer):
     handle = "calendar"
 
@@ -22,6 +27,7 @@ class Calendar(Renderer):
         current_dt = datetime.now()
         start, end = self.get_view_range(current_dt)
         parsed_events = []
+        birthdays = {}  # date (YYYY-MM-DD) -> {"names": [...], "color": ...}
 
         for entry in calendars:
             calendar = self.fetch_calendar(entry['url'])
@@ -30,17 +36,41 @@ class Calendar(Renderer):
                 # contrast_color = self.get_contrast_color(color)
             for event in events:
                 start_str, end_end, all_day = self.parse_data_points(event)
+                title = str(event.get("summary"))
+
+                name = self.get_birthday_name(title)
+                if name:
+                    day = birthdays.setdefault(start_str[:10], {"names": [], "color": entry['color']})
+                    if name not in day["names"]:
+                        day["names"].append(name)
+                    continue
+
                 parsed_event = {
-                    "title": str(event.get("summary")),
+                    "title": title,
                     "start": start_str,
                     "backgroundColor": entry['color'],
                     "textColor": self.get_contrast_color(entry['color']),
-                    "allDay": all_day
+                    "allDay": all_day,
+                    "birthday": False,
                 }
                 if end_end:
                     parsed_event['end'] = end_end
 
                 parsed_events.append(parsed_event)
+
+        for day, birthday in birthdays.items():
+            parsed_events.append({
+                "title": self.join_names(birthday["names"]),
+                "start": day,
+                "allDay": True,
+                "birthday": True,
+                "iconColor": birthday["color"],
+                "backgroundColor": "transparent",
+                "borderColor": "transparent",
+                "textColor": "#000000",
+                "classNames": ["birthday"],
+            })
+
         properties.update(events=parsed_events)
         properties.update(weather=self.fetch_weather())
         print(type(properties['weather']))
@@ -91,6 +121,21 @@ class Calendar(Renderer):
             duration = event.decoded("duration")
             end = (dtstart + duration).isoformat()
         return start, end, all_day
+
+    def get_birthday_name(self, title):
+        """
+        Returns the name for titles like "Name Geburtstag" or
+        "Vorname Name hat Geburtstag", otherwise None.
+        """
+        match = BIRTHDAY_PATTERN.match(title.strip())
+        return match.group(1).strip() if match else None
+
+    def join_names(self, names):
+        """Joins names as "A, B & C"."""
+        names = sorted(names)
+        if len(names) == 1:
+            return names[0]
+        return f"{', '.join(names[:-1])} & {names[-1]}"
 
     def get_contrast_color(self, color):
         """
