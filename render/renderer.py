@@ -1,3 +1,4 @@
+import os
 import subprocess
 from jinja2 import Environment
 from jinja2 import FileSystemLoader
@@ -44,6 +45,8 @@ class Renderer:
         html_out = template.render(**self.template_properties)
         
         html_file = self.html_file
+        # static/ is not part of the repo, create the output folder if missing
+        os.makedirs(os.path.dirname(html_file), exist_ok=True)
         with open(html_file, 'w') as f:
             f.write(html_out)
         

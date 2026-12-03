@@ -12,7 +12,7 @@ import json
 from config import config
 
 calendars = config.get("calendar", {}).get("entries", [])
-print(calendars)
+print(f"Loaded calendars: {[entry['key'] for entry in calendars]}")
 
 # Matches "Name Geburtstag" and "Vorname Name hat Geburtstag"
 BIRTHDAY_PATTERN = re.compile(r"^(.+?)\s+(?:hat\s+)?Geburtstag$", re.IGNORECASE)
