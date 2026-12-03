@@ -626,8 +626,8 @@ td.fc-day-today .cell-number {
               const start = parseDate(e.start)
               return start < todayEnd && (start >= todayStart || eventEnd(e) > todayStart)
             }).sort((x,y) => {
-              // All-day events first, then birthdays, then timed events
-              const rank = e => e.birthday ? 1 : (e.allDay || startedBefore(e) ? 0 : 2)
+              // Birthdays first, then all-day events, then timed events
+              const rank = e => e.birthday ? 0 : (e.allDay || startedBefore(e) ? 1 : 2)
               if (rank(x) !== rank(y)) return rank(x) - rank(y)
               if (rank(x) === 2) return parseDate(x.start) - parseDate(y.start)
               return x.title.localeCompare(y.title)
