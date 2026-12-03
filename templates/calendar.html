@@ -132,7 +132,7 @@ td .fc-daygrid-day-frame{
 
 /* Past days greyed out */
 td.fc-day-past .fc-daygrid-day-number,
-td.fc-day-past .fc-daygrid-day-events {
+.fc-event.event-past {
   opacity: 0.4;
 }
 
@@ -530,6 +530,17 @@ td.fc-day-today .cell-number {
                 now: today,
                 events: events,
                 eventOrder: "-birthday,start,-duration,allDay,title",
+                // Grey out only events that ended before today (multi-day events running into today stay normal)
+                eventClassNames: function (arg) {
+                  const todayStart = new Date(today)
+                  todayStart.setHours(0, 0, 0, 0)
+                  let end = arg.event.end
+                  if (!end) {
+                    end = new Date(arg.event.start)
+                    if (arg.event.allDay) end.setDate(end.getDate() + 1)
+                  }
+                  return end <= todayStart ? ['event-past'] : []
+                },
                 eventDidMount: function (info) {
                   if (info.event.extendedProps.birthday) {
                     const frame = info.el.querySelector(".fc-event-main-frame") || info.el
