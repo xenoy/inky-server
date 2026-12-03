@@ -174,6 +174,17 @@ td.fc-day-past .fc-daygrid-day-number,
   /* margin-top: -5px!important; */
 }
 
+/* Round the real start and end of an event, so it is visible whether it continues */
+.fc-h-event.fc-event-start {
+  border-top-left-radius: 6px!important;
+  border-bottom-left-radius: 6px!important;
+}
+
+.fc-h-event.fc-event-end {
+  border-top-right-radius: 6px!important;
+  border-bottom-right-radius: 6px!important;
+}
+
 /*
 td .fc-daygrid-day-events {
   flex-grow: 1;
@@ -586,15 +597,40 @@ td.fc-day-today .cell-number {
             });
             calendar.render();
             
+            // Date-only values ("2026-12-03") are parsed as local midnight, not UTC
+            function parseDate(value) {
+              if (value.length === 10) {
+                const [y, m, d] = value.split('-').map(Number)
+                return new Date(y, m - 1, d)
+              }
+              return new Date(value)
+            }
+
+            function eventEnd(e) {
+              if (e.end) return parseDate(e.end)
+              const end = parseDate(e.start)
+              if (e.allDay) end.setDate(end.getDate() + 1)
+              return end
+            }
+
+            const todayStart = new Date(today)
+            todayStart.setHours(0, 0, 0, 0)
+            const todayEnd = new Date(todayStart)
+            todayEnd.setDate(todayEnd.getDate() + 1)
+
+            // Events that start before today are shown like all-day events (no start time)
+            const startedBefore = e => parseDate(e.start) < todayStart
+
+            // All events running today, including multi-day events that started earlier
             const eventsToday = events.filter(e => {
-              const start = new Date(e.start);
-              return start.toDateString() === today.toDateString();
+              const start = parseDate(e.start)
+              return start < todayEnd && (start >= todayStart || eventEnd(e) > todayStart)
             }).sort((x,y) => {
               // All-day events first, then birthdays, then timed events
-              const rank = e => e.birthday ? 1 : (e.allDay ? 0 : 2)
+              const rank = e => e.birthday ? 1 : (e.allDay || startedBefore(e) ? 0 : 2)
               if (rank(x) !== rank(y)) return rank(x) - rank(y)
-              if (x.allDay) return x.title.localeCompare(y.title)
-              return new Date(x.start) - new Date(y.start)
+              if (rank(x) === 2) return parseDate(x.start) - parseDate(y.start)
+              return x.title.localeCompare(y.title)
             })
             const wrapper = document.querySelector("#today")
             eventsToday.forEach(event => {
@@ -609,7 +645,7 @@ td.fc-day-today .cell-number {
                 div.style.borderLeft = "none"
                 div.innerHTML = `${giftIcon(event.iconColor)}<strong>${event.title}</strong>`
               }
-              else if (event.allDay) {
+              else if (event.allDay || startedBefore(event)) {
                 div.classList.add("event--all-day")
                 div.innerHTML = `
                   <strong>${event.title}</strong>
