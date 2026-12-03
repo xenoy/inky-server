@@ -529,7 +529,8 @@ td.fc-day-today .cell-number {
                 firstDay: 1,
                 now: today,
                 events: events,
-                eventOrder: "-birthday,start,-duration,allDay,title",
+                // All-day events first, then birthdays, then timed events
+                eventOrder: "start,-duration,allDay,birthday,title",
                 // Grey out only events that ended before today (multi-day events running into today stay normal)
                 eventClassNames: function (arg) {
                   const todayStart = new Date(today)
@@ -589,16 +590,10 @@ td.fc-day-today .cell-number {
               const start = new Date(e.start);
               return start.toDateString() === today.toDateString();
             }).sort((x,y) => {
-              if (x.birthday) return -1
-              if (y.birthday) return 1
-              if (x.allDay) {
-                if (!y.allDay) {
-                  return -1
-                }
-                return x.title.localeCompare(y.title)
-              }
-              if (y.allDay) return 1
-
+              // All-day events first, then birthdays, then timed events
+              const rank = e => e.birthday ? 1 : (e.allDay ? 0 : 2)
+              if (rank(x) !== rank(y)) return rank(x) - rank(y)
+              if (x.allDay) return x.title.localeCompare(y.title)
               return new Date(x.start) - new Date(y.start)
             })
             const wrapper = document.querySelector("#today")
