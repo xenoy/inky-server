@@ -90,20 +90,51 @@ td.fc-daygrid-day{
 }
 
 td .fc-daygrid-day-frame{
-  border-bottom: 2px solid black!important;
-  padding: 5px 0;
+  padding: 10px 0 5px;
   height: 0;
-  min-height: calc(100% + 40px)!important;
   min-height: 100%!important;
   position: relative!important;
   display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
+  flex-direction: column;
+  justify-content: flex-start;
 }
 
-td .fc-daygrid-day-frame:has(.fc-h-event) {
-  padding-top: 0!important;
-} 
+/* Day number (and weekday in the first row) above the line */
+.fc .fc-daygrid-day-top {
+  display: block;
+  border-bottom: 2px solid black;
+  margin-bottom: 3px;
+}
+
+.fc .fc-daygrid-day-top .fc-daygrid-day-number {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 0 0 2px;
+  color: black;
+}
+
+/* FullCalendar enlarges the first day of a month, keep all days equal */
+.fc .fc-daygrid-month-start {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.cell-weekday {
+  font-weight: bold;
+}
+
+.cell-number {
+  margin-left: auto;
+  padding: 0 4px;
+  position: relative;
+}
+
+/* Past days greyed out */
+td.fc-day-past .fc-daygrid-day-number,
+td.fc-day-past .fc-daygrid-day-events {
+  opacity: 0.4;
+}
 
 .fc .fc-daygrid-body-unbalanced .fc-daygrid-day-events {
   flex: 1;
@@ -150,23 +181,14 @@ td .fc-daygrid-day-events {
 }
 */
 
-td.fc-day-today .fc-daygrid-day-top .fc-daygrid-day-number{
+td.fc-day-today .cell-number {
   font-weight: bold;
-  color: white!important;
-  display: block;
-  position: relative;
-}
-td.fc-day-today .fc-daygrid-day-top .fc-daygrid-day-number::before {
-  content: "";
-  position: absolute;
-  top: -2px;
-  right: 0;
-  height: calc(100% + 7px);
-  width: 100%;
+  color: white;
   background: #646464;
-  z-index: -1;
   border-top-left-radius: 5px;
   border-top-right-radius: 5px;
+  margin-bottom: -2px;
+  padding-bottom: 2px;
 }
 /*
 
@@ -487,6 +509,8 @@ td.fc-day-today .fc-daygrid-day-top .fc-daygrid-day-number::before {
           var startOfWeek = getStartOfWeek(today);
           var endDate = new Date(startOfWeek);
           endDate.setDate(startOfWeek.getDate() + 27);
+          var firstWeekEnd = new Date(startOfWeek);
+          firstWeekEnd.setDate(startOfWeek.getDate() + 7);
             const calendar = new FullCalendar.Calendar(calendarEl, {
                  initialView: 'customFourWeek', // deine custom view als Start
                 views: {
@@ -512,7 +536,19 @@ td.fc-day-today .fc-daygrid-day-top .fc-daygrid-day-number::before {
                     frame.insertAdjacentHTML("afterbegin", giftIcon(info.event.extendedProps.iconColor))
                   }
                 },
-                dayHeaderFormat: { weekday: 'long' },
+                dayHeaders: false,
+                dayCellContent: function (arg) {
+                  const date = arg.date
+                  // Weekday only in the first row
+                  const weekday = date < firstWeekEnd
+                    ? `<span class="cell-weekday">${date.toLocaleString('de-CH', { weekday: 'long' })}</span>`
+                    : ''
+                  // First of month as "1. Jan"
+                  const number = date.getDate() === 1
+                    ? `1. ${date.toLocaleString('de-CH', { month: 'short' })}`
+                    : date.getDate()
+                  return { html: `${weekday}<span class="cell-number">${number}</span>` }
+                },
                 height: "100%",
                 // eventLimit: true,
                 // timeZone: '{{ timezone }}',
