@@ -130,10 +130,34 @@ td .fc-daygrid-day-frame{
   position: relative;
 }
 
-/* Past days greyed out */
+/* Past days: no grey (the e-ink display has no grey and dithers it),
+   instead normal weight and events as black outline without fill */
 td.fc-day-past .fc-daygrid-day-number,
-.fc-event.event-past {
-  opacity: 0.4;
+td.fc-day-past .cell-weekday {
+  font-weight: normal;
+}
+
+.fc-event.event-past,
+.fc-event.event-past .fc-event-main,
+.fc-event.event-past .fc-event-time,
+.fc-event.event-past .fc-event-title {
+  color: black!important;
+  font-weight: normal!important;
+}
+
+.fc-h-event.event-past:not(.birthday) {
+  background: white!important;
+  box-shadow: inset 0 0 0 1px black;
+}
+
+.fc-daygrid-dot-event.event-past .fc-daygrid-event-dot {
+  border: 1px solid black!important;
+  width: 8px;
+  height: 8px;
+}
+
+.fc-event.event-past .gift-icon {
+  stroke: black;
 }
 
 .fc .fc-daygrid-body-unbalanced .fc-daygrid-day-events {
@@ -174,6 +198,17 @@ td.fc-day-past .fc-daygrid-day-number,
   /* margin-top: -5px!important; */
 }
 
+/* Round the real start and end of an event, so it is visible whether it continues */
+.fc-h-event.fc-event-start {
+  border-top-left-radius: 6px!important;
+  border-bottom-left-radius: 6px!important;
+}
+
+.fc-h-event.fc-event-end {
+  border-top-right-radius: 6px!important;
+  border-bottom-right-radius: 6px!important;
+}
+
 /*
 td .fc-daygrid-day-events {
   flex-grow: 1;
@@ -184,11 +219,14 @@ td .fc-daygrid-day-events {
 td.fc-day-today .cell-number {
   font-weight: bold;
   color: white;
-  background: #646464;
+  background: black;
   border-top-left-radius: 5px;
   border-top-right-radius: 5px;
   margin-bottom: -2px;
   padding-bottom: 2px;
+  /* More space above the number, compensated so the line stays aligned */
+  padding-top: 4px;
+  margin-top: -4px;
 }
 /*
 
@@ -376,7 +414,7 @@ td.fc-day-today .cell-number {
         <div class="slot" style="display: flex; flex-direction: column; justify-content: space-between">
           <h1 class="month">Juli</h1>
           <svg class="day-text" viewBox="0 0 56 18">
-            <text x="0" y="0" fill="#AAA">Donnerstag</text>
+            <text x="0" y="0" fill="#0000FF">Donnerstag</text>
           </svg>
         </div>
         <div id="today" class="events"></div>
@@ -529,7 +567,8 @@ td.fc-day-today .cell-number {
                 firstDay: 1,
                 now: today,
                 events: events,
-                eventOrder: "-birthday,start,-duration,allDay,title",
+                // All-day events first, then birthdays, then timed events
+                eventOrder: "start,-duration,allDay,birthday,title",
                 // Grey out only events that ended before today (multi-day events running into today stay normal)
                 eventClassNames: function (arg) {
                   const todayStart = new Date(today)
@@ -585,21 +624,40 @@ td.fc-day-today .cell-number {
             });
             calendar.render();
             
-            const eventsToday = events.filter(e => {
-              const start = new Date(e.start);
-              return start.toDateString() === today.toDateString();
-            }).sort((x,y) => {
-              if (x.birthday) return -1
-              if (y.birthday) return 1
-              if (x.allDay) {
-                if (!y.allDay) {
-                  return -1
-                }
-                return x.title.localeCompare(y.title)
+            // Date-only values ("2026-12-03") are parsed as local midnight, not UTC
+            function parseDate(value) {
+              if (value.length === 10) {
+                const [y, m, d] = value.split('-').map(Number)
+                return new Date(y, m - 1, d)
               }
-              if (y.allDay) return 1
+              return new Date(value)
+            }
 
-              return new Date(x.start) - new Date(y.start)
+            function eventEnd(e) {
+              if (e.end) return parseDate(e.end)
+              const end = parseDate(e.start)
+              if (e.allDay) end.setDate(end.getDate() + 1)
+              return end
+            }
+
+            const todayStart = new Date(today)
+            todayStart.setHours(0, 0, 0, 0)
+            const todayEnd = new Date(todayStart)
+            todayEnd.setDate(todayEnd.getDate() + 1)
+
+            // Events that start before today are shown like all-day events (no start time)
+            const startedBefore = e => parseDate(e.start) < todayStart
+
+            // All events running today, including multi-day events that started earlier
+            const eventsToday = events.filter(e => {
+              const start = parseDate(e.start)
+              return start < todayEnd && (start >= todayStart || eventEnd(e) > todayStart)
+            }).sort((x,y) => {
+              // Birthdays first, then all-day events, then timed events
+              const rank = e => e.birthday ? 0 : (e.allDay || startedBefore(e) ? 1 : 2)
+              if (rank(x) !== rank(y)) return rank(x) - rank(y)
+              if (rank(x) === 2) return parseDate(x.start) - parseDate(y.start)
+              return x.title.localeCompare(y.title)
             })
             const wrapper = document.querySelector("#today")
             eventsToday.forEach(event => {
@@ -614,7 +672,7 @@ td.fc-day-today .cell-number {
                 div.style.borderLeft = "none"
                 div.innerHTML = `${giftIcon(event.iconColor)}<strong>${event.title}</strong>`
               }
-              else if (event.allDay) {
+              else if (event.allDay || startedBefore(event)) {
                 div.classList.add("event--all-day")
                 div.innerHTML = `
                   <strong>${event.title}</strong>
