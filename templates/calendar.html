@@ -130,10 +130,34 @@ td .fc-daygrid-day-frame{
   position: relative;
 }
 
-/* Past days greyed out */
+/* Past days: no grey (the e-ink display has no grey and dithers it),
+   instead normal weight and events as black outline without fill */
 td.fc-day-past .fc-daygrid-day-number,
-.fc-event.event-past {
-  opacity: 0.4;
+td.fc-day-past .cell-weekday {
+  font-weight: normal;
+}
+
+.fc-event.event-past,
+.fc-event.event-past .fc-event-main,
+.fc-event.event-past .fc-event-time,
+.fc-event.event-past .fc-event-title {
+  color: black!important;
+  font-weight: normal!important;
+}
+
+.fc-h-event.event-past:not(.birthday) {
+  background: white!important;
+  box-shadow: inset 0 0 0 1px black;
+}
+
+.fc-daygrid-dot-event.event-past .fc-daygrid-event-dot {
+  border: 1px solid black!important;
+  width: 8px;
+  height: 8px;
+}
+
+.fc-event.event-past .gift-icon {
+  stroke: black;
 }
 
 .fc .fc-daygrid-body-unbalanced .fc-daygrid-day-events {
@@ -195,7 +219,7 @@ td .fc-daygrid-day-events {
 td.fc-day-today .cell-number {
   font-weight: bold;
   color: white;
-  background: #646464;
+  background: black;
   border-top-left-radius: 5px;
   border-top-right-radius: 5px;
   margin-bottom: -2px;
